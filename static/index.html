@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaScan — Microparticle Water Quality Detection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Base ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --teal-900:  #0d3b3e;
+      --teal-800:  #0f4c52;
+      --teal-700:  #136672;
+      --teal-600:  #1a8c9a;
+      --teal-500:  #22b5c4;
+      --teal-400:  #4dcfdc;
+      --teal-200:  #a8ecf3;
+      --teal-100:  #d6f7fa;
+      --teal-50:   #edfcfe;
+      --green-600: #16a34a;
+      --green-400: #4ade80;
+      --sand-100:  #fdf6e3;
+      --sand-200:  #f5e6c4;
+      --white:     #ffffff;
+      --gray-50:   #f9fafb;
+      --gray-100:  #f3f4f6;
+      --gray-200:  #e5e7eb;
+      --gray-400:  #9ca3af;
+      --gray-600:  #4b5563;
+      --gray-700:  #374151;
+      --gray-900:  #111827;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,.08);
+      --shadow-md: 0 4px 20px rgba(0,0,0,.12);
+      --shadow-lg: 0 8px 40px rgba(0,0,0,.18);
+      --shadow-xl: 0 20px 60px rgba(0,0,0,.22);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 22px;
+      --radius-xl: 32px;
+      --transition: .3s cubic-bezier(.4,0,.2,1);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--teal-900);
+      color: var(--gray-900);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background animated canvas ──────────────── */
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ── Layout wrapper ───────────────────────────── */
+    .page { position: relative; z-index: 1; min-height: 100vh; }
+
+    /* ── HERO HEADER ──────────────────────────────── */
+    .hero {
+      background: linear-gradient(165deg, var(--teal-900) 0%, var(--teal-800) 40%, #0a4a3a 100%);
+      padding: 0 24px 80px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(34,181,196,.18) 0%, transparent 70%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320'%3E%3Cpath fill='rgba(34,181,196,0.07)' d='M0,160L48,144C96,128,192,96,288,106.7C384,117,480,171,576,176C672,181,768,139,864,128C960,117,1056,139,1152,154.7C1248,171,1344,181,1392,186.7L1440,192L1440,320L0,320Z'/%3E%3C/svg%3E") center bottom / cover no-repeat;
+      pointer-events: none;
+    }
+    .hero::after {
+      content: '';
+      position: absolute;
+      bottom: -2px;
+      left: 0; right: 0;
+      height: 80px;
+      background: linear-gradient(to top, var(--gray-50), transparent);
+      pointer-events: none;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 28px 0 0;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .logo-icon {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-400));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 4px 16px rgba(34,181,196,.4);
+    }
+    .logo-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: -.3px;
+    }
+    .logo-text span { color: var(--teal-400); }
+    .nav-badge {
+      background: rgba(255,255,255,.1);
+      border: 1px solid rgba(255,255,255,.15);
+      color: var(--teal-200);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 100px;
+      backdrop-filter: blur(8px);
+    }
+
+    .hero-content {
+      max-width: 720px;
+      margin: 72px auto 0;
+      position: relative;
+      z-index: 2;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34,181,196,.15);
+      border: 1px solid rgba(34,181,196,.35);
+      color: var(--teal-400);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 8px 18px;
+      border-radius: 100px;
+      margin-bottom: 28px;
+    }
+    .hero-eyebrow::before { content: '●'; font-size: 8px; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    .hero-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(36px, 6vw, 64px);
+      font-weight: 700;
+      color: var(--white);
+      line-height: 1.1;
+      letter-spacing: -1px;
+      margin-bottom: 20px;
+    }
+    .hero-title .gradient-text {
+      background: linear-gradient(90deg, var(--teal-400), #7dd3fc, var(--teal-400));
+      background-size: 200%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 4s linear infinite;
+    }
+    @keyframes shimmer { 0%{background-position:200%} 100%{background-position:-200%} }
+
+    .hero-sub {
+      color: rgba(255,255,255,.65);
+      font-size: 18px;
+      line-height: 1.7;
+      margin-bottom: 40px;
+    }
+
+    .hero-stats {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      flex-wrap: wrap;
+      margin-bottom: 56px;
+    }
+    .hero-stat { text-align: center; }
+    .hero-stat-val {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--teal-400);
+      display: block;
+    }
+    .hero-stat-label {
+      font-size: 12px;
+      color: rgba(255,255,255,.5);
+      letter-spacing: .5px;
+    }
+
+    /* ── MAIN CONTENT ─────────────────────────────── */
+    .main {
+      background: var(--gray-50);
+      padding: 64px 24px 100px;
+      min-height: 60vh;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    /* ── UPLOAD CARD ──────────────────────────────── */
+    .upload-section { margin-bottom: 48px; }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--teal-700);
+      margin-bottom: 20px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--gray-200);
+    }
+
+    .upload-card {
+      background: var(--white);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .dropzone {
+      border: 2.5px dashed var(--teal-200);
+      border-radius: var(--radius-lg);
+      margin: 28px;
+      padding: 60px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition);
+      background: linear-gradient(135deg, var(--teal-50), var(--white));
+      position: relative;
+      overflow: hidden;
+    }
+    .dropzone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 0%, rgba(34,181,196,.06), transparent 70%);
+      pointer-events: none;
+    }
+    .dropzone.dragover,
+    .dropzone:hover {
+      border-color: var(--teal-500);
+      background: linear-gradient(135deg, rgba(34,181,196,.06), var(--white));
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(34,181,196,.15);
+    }
+
+    .dropzone-icon {
+      width: 80px; height: 80px;
+      background: linear-gradient(135deg, var(--teal-100), var(--teal-50));
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+      font-size: 36px;
+      transition: var(--transition);
+      box-shadow: 0 4px 20px rgba(34,181,196,.2);
+    }
+    .dropzone:hover .dropzone-icon { transform: scale(1.1); }
+
+    .dropzone-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gray-700);
+      margin-bottom: 8px;
+    }
+    .dropzone-sub {
+      font-size: 14px;
+      color: var(--gray-400);
+      margin-bottom: 24px;
+    }
+    .dropzone-formats {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .format-badge {
+      background: var(--teal-50);
+      border: 1px solid var(--teal-200);
+      color: var(--teal-700);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    #fileInput { display: none; }
+
+    .btn-analyze {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: calc(100% - 56px);
+      margin: 0 28px 28px;
+      padding: 16px 32px;
+      background: linear-gradient(135deg, var(--teal-600), var(--teal-700));
+      color: var(--white);
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: var(--transition);
+      box-shadow: 0 4px 20px rgba(19,102,114,.4);
+      letter-spacing: .3px;
+    }
+    .btn-analyze:hover:not(:disabled) {
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-600));
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(19,102,114,.5);
+    }
+    .btn-analyze:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .btn-icon { font-size: 20px; }
+
+    /* ── PREVIEW ──────────────────────────────────── */
+    .preview-strip {
+      display: none;
+      align-items: center;
+      gap: 16px;
+      margin: 0 28px;
+      padding: 16px 20px;
+      background: var(--teal-50);
+      border: 1px solid var(--teal-100);
+      border-radius: var(--radius-md);
+      margin-bottom: 20px;
+    }
+    .preview-strip.show { display: flex; }
+    .preview-thumb {
+      width: 56px; height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 2px solid var(--teal-200);
+      flex-shrink: 0;
+    }
+    .preview-info { flex: 1; min-width: 0; }
+    .preview-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--gray-700);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .preview-size { font-size: 12px; color: var(--gray-400); margin-top: 2px; }
+    .btn-remove {
+      background: none;
+      border: none;
+      color: var(--gray-400);
+      cursor: pointer;
+      font-size: 20px;
+      padding: 4px;
+      transition: color .2s;
+      flex-shrink: 0;
+    }
+    .btn-remove:hover { color: #ef4444; }
+
+    /* ── LOADER ───────────────────────────────────── */
+    .loader-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(13,59,62,.7);
+      backdrop-filter: blur(6px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .loader-overlay.show { display: flex; }
+    .loader-ripple {
+      position: relative;
+      width: 80px; height: 80px;
+    }
+    .loader-ripple div {
+      position: absolute;
+      border: 4px solid var(--teal-400);
+      border-radius: 50%;
+      animation: ripple 1.4s cubic-bezier(0,0.2,0.8,1) infinite;
+    }
+    .loader-ripple div:nth-child(2) { animation-delay: -.7s; }
+    @keyframes ripple {
+      0%  { inset: 36px; opacity: 1; }
+      100%{ inset: 0;    opacity: 0; }
+    }
+    .loader-text {
+      color: var(--white);
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: .3px;
+    }
+    .loader-sub {
+      color: rgba(255,255,255,.55);
+      font-size: 13px;
+    }
+
+    /* ── RESULTS ──────────────────────────────────── */
+    .results-section { display: none; }
+    .results-section.show { display: block; }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    @media(max-width: 800px){ .results-grid{ grid-template-columns: 1fr; } }
+
+    /* ── Card base ── */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 20px 24px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-header-icon {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+      color: var(--gray-600);
+    }
+    .card-body { padding: 20px 24px 24px; }
+
+    /* ── Annotated image card ── */
+    .image-card { grid-column: span 2; }
+    @media(max-width:800px){ .image-card{ grid-column: span 1; } }
+
+    .annotated-img-wrap {
+      background: #000;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+    }
+    #annotatedImg {
+      width: 100%;
+      max-height: 520px;
+      object-fit: contain;
+      display: block;
+    }
+    .download-btn {
+      position: absolute;
+      top: 12px; right: 12px;
+      background: rgba(0,0,0,.55);
+      border: 1px solid rgba(255,255,255,.2);
+      color: var(--white);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      text-decoration: none;
+      transition: background .2s;
+      backdrop-filter: blur(4px);
+    }
+    .download-btn:hover { background: rgba(0,0,0,.75); }
+
+    /* ── Quality card ── */
+    .quality-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .quality-grade {
+      width: 64px; height: 64px;
+      border-radius: var(--radius-md);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px;
+      font-weight: 800;
+      color: var(--white);
+      flex-shrink: 0;
+      box-shadow: var(--shadow-md);
+    }
+    .quality-label-wrap { flex: 1; }
+    .quality-level {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .quality-message { font-size: 13px; color: var(--gray-600); line-height: 1.5; }
+
+    /* ── Score bar ── */
+    .score-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gray-600);
+      margin-bottom: 8px;
+    }
+    .score-bar-track {
+      height: 10px;
+      background: var(--gray-100);
+      border-radius: 100px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 100px;
+      transition: width 1.2s cubic-bezier(.4,0,.2,1);
+      width: 0;
+    }
+
+    .recommendation-box {
+      background: var(--teal-50);
+      border-left: 4px solid var(--teal-500);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--teal-800);
+      line-height: 1.6;
+    }
+    .recommendation-box strong { display: block; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: var(--teal-600); margin-bottom: 4px; }
+
+    /* ── Count card ── */
+    .count-display {
+      text-align: center;
+      padding: 20px 0;
+    }
+    .count-number {
+      font-family: 'Playfair Display', serif;
+      font-size: 72px;
+      font-weight: 700;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--teal-600), var(--teal-400));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: countPop .6s cubic-bezier(.34,1.56,.64,1);
+    }
+    @keyframes countPop {
+      0%  { transform: scale(0.5); opacity: 0; }
+      100%{ transform: scale(1);   opacity: 1; }
+    }
+    .count-label { font-size: 13px; color: var(--gray-500); margin-top: 4px; }
+
+    .meta-list { list-style: none; }
+    .meta-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--gray-100);
+      font-size: 13px;
+    }
+    .meta-list li:last-child { border-bottom: none; }
+    .meta-key { color: var(--gray-500); }
+    .meta-val { font-weight: 600; color: var(--gray-700); }
+
+    /* ── Detections list card ── */
+    .detections-card { grid-column: span 2; }
+    @media(max-width:800px){ .detections-card{ grid-column: span 1; } }
+
+    .detections-empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--gray-400);
+    }
+    .detections-empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+    .detection-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .detection-table th {
+      text-align: left;
+      padding: 10px 14px;
+      background: var(--gray-50);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      color: var(--gray-500);
+    }
+    .detection-table th:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    .detection-table th:last-child  { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+    .detection-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--gray-100);
+      color: var(--gray-700);
+    }
+    .detection-table tr:last-child td { border-bottom: none; }
+    .detection-table tr:hover td { background: var(--teal-50); }
+
+    .conf-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .conf-track {
+      flex: 1;
+      height: 6px;
+      background: var(--gray-100);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+    .conf-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--teal-500), var(--teal-400));
+      border-radius: 100px;
+    }
+    .conf-val { font-size: 12px; font-weight: 600; color: var(--teal-700); width: 38px; text-align: right; }
+
+    .particle-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--teal-50);
+      border: 1px solid var(--teal-200);
+      color: var(--teal-700);
+      padding: 3px 10px;
+      border-radius: 100px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* ── Footer ───────────────────────────────────── */
+    .footer {
+      background: var(--teal-900);
+      color: rgba(255,255,255,.45);
+      text-align: center;
+      padding: 32px 24px;
+      font-size: 13px;
+      line-height: 1.8;
+    }
+    .footer a { color: var(--teal-400); text-decoration: none; }
+
+    /* ── Toast ────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1f2937;
+      color: #fff;
+      padding: 12px 22px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: 500;
+      z-index: 9999;
+      transition: transform .35s cubic-bezier(.34,1.56,.64,1), opacity .35s;
+      opacity: 0;
+      display: flex; align-items: center; gap: 10px;
+      box-shadow: var(--shadow-xl);
+      max-width: 90vw;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.error { background: #7f1d1d; border-left: 4px solid #ef4444; }
+
+    /* ── Floating particles ───────────────────────── */
+    .floating-particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+    .fp { position: absolute; border-radius: 50%; opacity: .08; animation: floatUp linear infinite; }
+    @keyframes floatUp {
+      0%   { transform: translateY(110vh) scale(1); opacity: .08; }
+      100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+    }
+
+    /* ── Animations ───────────────────────────────── */
+    .fade-in { animation: fadeIn .5s ease both; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── Responsive ───────────────────────────────── */
+    @media(max-width: 600px) {
+      .hero-stats { gap: 24px; }
+      .nav-badge { display: none; }
+      .card-header-icon { display: none; }
+    }
+
+    /* ── Scrollbar ────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--teal-200); border-radius: 100px; }
+  </style>
+</head>
+<body>
+
+<!-- Floating background particles -->
+<div class="floating-particles" id="particles"></div>
+
+<div class="page">
+
+  <!-- ── HERO ─────────────────────────────────────── -->
+  <header class="hero">
+    <nav class="nav">
+      <a href="#" class="logo">
+        <div class="logo-icon">💧</div>
+        <span class="logo-text">Aqua<span>Scan</span></span>
+      </a>
+      <span class="nav-badge">🔬 AI-Powered Analysis</span>
+    </nav>
+
+    <div class="hero-content">
+      <div class="hero-eyebrow">Live Detection Platform</div>
+      <h1 class="hero-title">
+        Water Quality<br/>
+        <span class="gradient-text">Microparticle Detection</span>
+      </h1>
+      <p class="hero-sub">
+        Upload a microscopic water sample image and our YOLOv8 AI model
+        will detect microparticle contamination, assess water quality,
+        and deliver an actionable safety report — in seconds.
+      </p>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <span class="hero-stat-val">YOLOv8</span>
+          <span class="hero-stat-label">Detection Model</span>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-val">640px</span>
+          <span class="hero-stat-label">Input Resolution</span>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-val">5-Level</span>
+          <span class="hero-stat-label">Quality Scale</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN ──────────────────────────────────────── -->
+  <main class="main">
+    <div class="container">
+
+      <!-- Upload Section -->
+      <div class="upload-section">
+        <div class="section-label">Step 1 — Upload Sample Image</div>
+        <div class="upload-card" id="uploadCard">
+
+          <div class="dropzone" id="dropzone">
+            <div class="dropzone-icon">🔬</div>
+            <div class="dropzone-title">Drop your microscopic image here</div>
+            <div class="dropzone-sub">or click to browse files from your device</div>
+            <div class="dropzone-formats">
+              <span class="format-badge">JPEG</span>
+              <span class="format-badge">PNG</span>
+              <span class="format-badge">BMP</span>
+              <span class="format-badge">TIFF</span>
+              <span class="format-badge">Max 20 MB</span>
+            </div>
+          </div>
+
+          <input type="file" id="fileInput" accept="image/jpeg,image/jpg,image/png,image/bmp,image/tiff" />
+
+          <!-- Preview strip (hidden until file chosen) -->
+          <div class="preview-strip" id="previewStrip">
+            <img id="previewThumb" class="preview-thumb" src="" alt="preview" />
+            <div class="preview-info">
+              <div class="preview-name" id="previewName">—</div>
+              <div class="preview-size" id="previewSize">—</div>
+            </div>
+            <button class="btn-remove" id="btnRemove" title="Remove file">✕</button>
+          </div>
+
+          <button class="btn-analyze" id="btnAnalyze" disabled>
+            <span class="btn-icon">🧬</span>
+            Analyze Water Sample
+          </button>
+
+        </div>
+      </div>
+
+      <!-- Results Section -->
+      <div class="results-section" id="resultsSection">
+        <div class="section-label">Step 2 — Analysis Results</div>
+
+        <div class="results-grid">
+
+          <!-- Annotated image -->
+          <div class="card image-card fade-in">
+            <div class="card-header">
+              <div class="card-header-icon" style="background:#e0f2fe">🖼</div>
+              <span class="card-title">Detection Visualization</span>
+            </div>
+            <div class="card-body">
+              <div class="annotated-img-wrap">
+                <img id="annotatedImg" src="" alt="Annotated detection" />
+                <a class="download-btn" id="downloadBtn" href="#" download="aquascan_result.jpg">
+                  ⬇ Download
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Water quality -->
+          <div class="card fade-in" style="animation-delay:.1s">
+            <div class="card-header">
+              <div class="card-header-icon" style="background:#dcfce7">🌿</div>
+              <span class="card-title">Water Quality Assessment</span>
+            </div>
+            <div class="card-body">
+              <div class="quality-badge-row">
+                <div class="quality-grade" id="qualityGrade">—</div>
+                <div class="quality-label-wrap">
+                  <div class="quality-level" id="qualityLevel">—</div>
+                  <div class="quality-message" id="qualityMessage">—</div>
+                </div>
+              </div>
+              <div class="score-bar-label">
+                <span>Purity Score</span>
+                <span id="scoreVal">—</span>
+              </div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" id="scoreFill"></div>
+              </div>
+              <div class="recommendation-box">
+                <strong>Recommendation</strong>
+                <span id="recommendationText">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detection count -->
+          <div class="card fade-in" style="animation-delay:.2s">
+            <div class="card-header">
+              <div class="card-header-icon" style="background:#fef9c3">🔭</div>
+              <span class="card-title">Detection Count</span>
+            </div>
+            <div class="card-body">
+              <div class="count-display">
+                <div class="count-number" id="countNumber">0</div>
+                <div class="count-label" id="countLabel">microparticles detected</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detections table -->
+          <div class="card detections-card fade-in" style="animation-delay:.3s">
+            <div class="card-header">
+              <div class="card-header-icon" style="background:#fce7f3">🔬</div>
+              <span class="card-title">Detected Microparticles</span>
+            </div>
+            <div class="card-body" id="detectionsBody">
+              <div class="detections-empty">
+                <div class="detections-empty-icon">✨</div>
+                <div>No detections to display.</div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /results-grid -->
+
+        <!-- New scan button -->
+        <div style="text-align:center; margin-top:12px;">
+          <button class="btn-analyze" id="btnNewScan" style="width:auto; padding:14px 40px; display:inline-flex;">
+            🔄&nbsp; Scan Another Sample
+          </button>
+        </div>
+
+      </div><!-- /results-section -->
+
+    </div><!-- /container -->
+  </main>
+
+  <!-- ── FOOTER ─────────────────────────────────────── -->
+  <footer class="footer">
+    <p>🌊 <strong style="color:rgba(255,255,255,.7)">AquaScan</strong> — AI-Powered Water Quality Platform</p>
+    <p>Powered by <a href="https://ultralytics.com" target="_blank">YOLOv8</a> · Built with FastAPI · Designed for water safety research</p>
+  </footer>
+
+</div><!-- /page -->
+
+<!-- Loader overlay -->
+<div class="loader-overlay" id="loaderOverlay">
+  <div class="loader-ripple"><div></div><div></div></div>
+  <div class="loader-text">Analyzing water sample…</div>
+  <div class="loader-sub">Running microparticle detection model</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── Floating particles background ─────────────────
+  (function () {
+    const container = document.getElementById('particles');
+    const colors = ['#22b5c4','#4dcfdc','#16a34a','#4ade80','#7dd3fc'];
+    for (let i = 0; i < 22; i++) {
+      const d = document.createElement('div');
+      d.className = 'fp';
+      const size = 8 + Math.random() * 28;
+      d.style.cssText = `
+        width:${size}px; height:${size}px;
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        left:${Math.random()*100}%;
+        animation-duration:${10+Math.random()*20}s;
+        animation-delay:-${Math.random()*20}s;
+      `;
+      container.appendChild(d);
+    }
+  })();
+
+  // ── DOM refs ──────────────────────────────────────
+  const dropzone       = document.getElementById('dropzone');
+  const fileInput      = document.getElementById('fileInput');
+  const previewStrip   = document.getElementById('previewStrip');
+  const previewThumb   = document.getElementById('previewThumb');
+  const previewName    = document.getElementById('previewName');
+  const previewSize    = document.getElementById('previewSize');
+  const btnRemove      = document.getElementById('btnRemove');
+  const btnAnalyze     = document.getElementById('btnAnalyze');
+  const btnNewScan     = document.getElementById('btnNewScan');
+  const resultsSection = document.getElementById('resultsSection');
+  const loaderOverlay  = document.getElementById('loaderOverlay');
+  const toast          = document.getElementById('toast');
+
+  let selectedFile = null;
+
+  // ── Toast helper ──────────────────────────────────
+  function showToast(msg, isError = false) {
+    toast.textContent = '';
+    toast.className = 'toast' + (isError ? ' error' : '');
+    toast.textContent = (isError ? '⚠ ' : '✓ ') + msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 4000);
+  }
+
+  // ── Format file size ──────────────────────────────
+  function fmtSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  // ── Handle file selection ─────────────────────────
+  function handleFile(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      showToast('Please select a valid image file.', true);
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      showToast('File exceeds 20 MB limit.', true);
+      return;
+    }
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      previewThumb.src  = e.target.result;
+      previewName.textContent = file.name;
+      previewSize.textContent = fmtSize(file.size);
+      previewStrip.classList.add('show');
+      btnAnalyze.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Drop zone events
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+  dropzone.addEventListener('dragleave', ()  => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  // Remove file
+  btnRemove.addEventListener('click', () => {
+    selectedFile = null;
+    fileInput.value = '';
+    previewStrip.classList.remove('show');
+    btnAnalyze.disabled = true;
+  });
+
+  // ── Analyze ───────────────────────────────────────
+  btnAnalyze.addEventListener('click', analyze);
+
+  async function analyze() {
+    if (!selectedFile) return;
+
+    loaderOverlay.classList.add('show');
+    btnAnalyze.disabled = true;
+    resultsSection.classList.remove('show');
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      const resp = await fetch('/detect', { method: 'POST', body: formData });
+      const data = await resp.json();
+
+      if (!resp.ok || !data.success) {
+        throw new Error(data.detail || 'Detection failed. Please try again.');
+      }
+
+      renderResults(data);
+      resultsSection.classList.add('show');
+      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`Detection complete — ${data.count} microparticle${data.count !== 1 ? 's' : ''} found.`);
+
+    } catch (err) {
+      showToast(err.message || 'Network error. Please try again.', true);
+      btnAnalyze.disabled = false;
+    } finally {
+      loaderOverlay.classList.remove('show');
+    }
+  }
+
+  // ── Render results ────────────────────────────────
+  function renderResults(data) {
+    // Annotated image
+    const img = document.getElementById('annotatedImg');
+    img.src = data.annotated_image;
+    const dlBtn = document.getElementById('downloadBtn');
+    dlBtn.href = data.annotated_image;
+    dlBtn.download = `aquascan_${Date.now()}.jpg`;
+
+    // Count
+    document.getElementById('countNumber').textContent = data.count;
+    document.getElementById('countLabel').textContent =
+      data.count === 1 ? 'microparticle detected' : 'microparticles detected';
+
+    // Quality
+    const q = data.quality;
+    const gradeEl = document.getElementById('qualityGrade');
+    gradeEl.textContent = q.grade;
+    gradeEl.style.background = q.color;
+
+    document.getElementById('qualityLevel').textContent   = q.level;
+    document.getElementById('qualityLevel').style.color   = q.color;
+    document.getElementById('qualityMessage').textContent = q.message;
+    document.getElementById('scoreVal').textContent       = q.score + ' / 100';
+    document.getElementById('recommendationText').textContent = q.recommendation;
+
+    // Animate score bar
+    const fill = document.getElementById('scoreFill');
+    fill.style.background = `linear-gradient(90deg, ${q.color}, ${q.color}aa)`;
+    fill.style.width = '0%';
+    setTimeout(() => { fill.style.width = q.score + '%'; }, 100);
+
+    // Detections table
+    const body = document.getElementById('detectionsBody');
+    if (data.detections.length === 0) {
+      body.innerHTML = `
+        <div class="detections-empty">
+          <div class="detections-empty-icon">✨</div>
+          <div>No microparticles detected. Water appears clean!</div>
+        </div>`;
+    } else {
+      let rows = data.detections.map(d => `
+        <tr>
+          <td><strong>#${d.id}</strong></td>
+          <td><span class="particle-tag">🔬 ${capitalize(d.label)}</span></td>
+          <td>
+            <div class="conf-bar">
+              <div class="conf-track"><div class="conf-fill" style="width:${d.confidence}%"></div></div>
+              <span class="conf-val">${d.confidence}%</span>
+            </div>
+          </td>
+          <td>${d.bbox.x1}, ${d.bbox.y1}</td>
+          <td>${d.bbox.x2}, ${d.bbox.y2}</td>
+        </tr>`).join('');
+
+      body.innerHTML = `
+        <table class="detection-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Class</th>
+              <th>Confidence</th>
+              <th>Top-Left (x,y)</th>
+              <th>Bottom-Right (x,y)</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+  }
+
+  // ── New scan ──────────────────────────────────────
+  btnNewScan.addEventListener('click', () => {
+    resultsSection.classList.remove('show');
+    selectedFile = null;
+    fileInput.value = '';
+    previewStrip.classList.remove('show');
+    btnAnalyze.disabled = true;
+    document.querySelector('.upload-section').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  // ── Helpers ───────────────────────────────────────
+  function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function truncate(s, n) { return s && s.length > n ? s.slice(0, n) + '…' : s; }
+</script>
+
+</body>
+</html>
